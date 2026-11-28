@@ -107,7 +107,7 @@ Each PR stands alone: reviewable, working and tested. PR 2 was split in three
   production build (fake API and basemap, no network): the map loads, with
   MapLibre's worker, and follows the chosen area.
 
-### PR 3: buildings view (branch `ui-web-buildings`)
+### PR 3: buildings view (branch `ui-web-buildings`, merged)
 
 - Control panel: colour by, sample size, new sample, residential only.
 - Buildings as coloured points (colours chosen in the frontend), legend with
@@ -116,7 +116,7 @@ Each PR stands alone: reviewable, working and tested. PR 2 was split in three
 
 PR 4 is split in four (at most about 500 changed lines each):
 
-### PR 4a: scenario map layer (branch `ui-scenario-layer`)
+### PR 4a: scenario map layer (branch `ui-scenario-layer`, merged)
 
 - Locations as dots on the map, coloured by dense area (outliers grey) and
   sized by visits per week; hover text and a details popup, shared with the

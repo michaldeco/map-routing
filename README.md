@@ -51,7 +51,8 @@ MapLibre GL JS on OpenFreeMap tiles) with live reload: open
 http://127.0.0.1:5173. It shows an area and its imputed buildings, coloured by
 why they count as residential, their floors or where the floors come from, with
 a legend that explains each colour; hover or click a building for details.
-Scenarios follow. The web app's TypeScript types are generated from the API
+The scenario view shows a generated scenario's locations, coloured by dense
+area and sized by visits per week; click one for its visits. The web app's TypeScript types are generated from the API
 (`make api-types` after changing API models; `make validate` fails if they are
 out of date).
 

@@ -77,6 +77,53 @@ function buildings(area: (typeof AREAS)[number], colourBy: string) {
   };
 }
 
+/** One scenario with a location at the area's centre (like the building there). */
+function scenario(area: (typeof AREAS)[number]) {
+  const { west: w, south: s, east: e, north: n } = area.bounds;
+  const summary = {
+    name: `${area.slug}-small-s1`,
+    area_slug: area.slug,
+    source: "synthetic",
+    created: "2026-11-26T11:01:40Z",
+    seed: 1,
+    size: "small",
+    layout: "mixed",
+    load: "moderate",
+    locations: 1,
+    visits_per_week: 3,
+  };
+  const location = {
+    type: "Feature",
+    geometry: { type: "Point", coordinates: [(w + e) / 2, mercatorMiddle(s, n)] },
+    properties: {
+      id: "b0001",
+      group: "area1",
+      osm_id: "w1",
+      address: "Testova 1",
+      floors: 6,
+      floors_source: "osm",
+      footprint_m2: 420,
+      visits_per_week: 3,
+      duration_min: 33,
+      allowed_days: ["Mon", "Tue", "Wed", "Thu", "Fri"],
+    },
+  };
+  const detail = {
+    type: "FeatureCollection",
+    summary,
+    features: [location],
+    dense_areas: [],
+    legend: {
+      title: `${summary.name}: 1 location`,
+      subtitle: "",
+      items: [{ value: "area1", count: 1, description: "dense area 1" }],
+      footer: "",
+      note: "",
+    },
+  };
+  return { summary, detail };
+}
+
 /** Fake API and a plain basemap (no tiles), so the test needs no services or network. */
 async function fakeBackend(page: Page) {
   await page.route("**/api/areas", (route) => route.fulfill({ json: AREAS }));
@@ -86,6 +133,15 @@ async function fakeBackend(page: Page) {
       const colourBy = new URL(route.request().url()).searchParams.get("colour_by") ?? "";
       return route.fulfill({ json: buildings(area, colourBy) });
     });
+  }
+  for (const area of AREAS) {
+    const { summary, detail } = scenario(area);
+    await page.route(new RegExp(`/api/scenarios\\?area=${area.slug}$`), (route) =>
+      route.fulfill({ json: [summary] }),
+    );
+    await page.route(`**/api/scenarios/${summary.name}`, (route) =>
+      route.fulfill({ json: detail }),
+    );
   }
   await page.route(BASEMAP_STYLE, (route) =>
     route.fulfill({
@@ -133,5 +189,26 @@ test("buildings are drawn, follow the colouring and show details on click", asyn
   // The building at the area's centre is at the map's centre.
   await map.click();
   await expect(page.locator(".maplibregl-popup")).toContainText("AddressTestova 1");
+  expect(errors).toEqual([]);
+});
+
+test("the scenario view draws the locations and shows details on click", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await fakeBackend(page);
+
+  await page.goto("/");
+  const map = page.getByTestId("map");
+  await expect(map).toHaveAttribute("data-buildings", "2");
+  await page.getByRole("radio", { name: "Scenario" }).check();
+  await expect(page.getByRole("region", { name: "Legend" })).toContainText(
+    "area1 (1) dense area 1",
+  );
+  await expect(map).toHaveAttribute("data-locations", "1");
+  await expect(map).toHaveAttribute("data-buildings", "");
+
+  // The location at the area's centre is at the map's centre.
+  await map.click();
+  await expect(page.locator(".maplibregl-popup")).toContainText("Visits per week3");
   expect(errors).toEqual([]);
 });
