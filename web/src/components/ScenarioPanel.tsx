@@ -6,7 +6,10 @@ interface Props {
   onSelect: (name: string) => void;
 }
 
-/** Scenario choice (the chosen area's scenarios) and how the chosen one was made. */
+/** Scenario choice (the chosen area's scenarios) and how the chosen one was made.
+ * Scenarios are created outside the web app (`map-routing scenario generate`, later a
+ * CSV import); the API is read-only, and creating or editing them in the browser is
+ * listed under "Later, only if needed" in docs/PLAN.md. */
 export function ScenarioPanel({ scenarios, selected, onSelect }: Props) {
   if (scenarios.length === 0) {
     return (

@@ -279,6 +279,56 @@ describe("App", () => {
     expect(locationsOnMap()).toBe("");
   });
 
+  it("keeps showing the current scenario while another one loads", async () => {
+    let reply!: (r: Reply) => void;
+    serve({
+      "/api/areas": [200, [THESS]],
+      "/api/areas/thessaloniki": [200, detail(THESS, 22)],
+      [THESS_BUILDINGS]: [200, buildings(5, "reason")],
+      [apiPaths.scenarios("thessaloniki")]: [
+        200,
+        [scenarioSummary("thess-small", 3), scenarioSummary("thess-medium", 7)],
+      ],
+      [apiPaths.scenario("thess-small")]: [200, scenario("thess-small", 3)],
+      [apiPaths.scenario("thess-medium")]: new Promise<Reply>((resolve) => (reply = resolve)),
+    });
+    render(<App />);
+    await userEvent.click(await screen.findByRole("radio", { name: "Scenario" }));
+    await waitFor(() => expect(locationsOnMap()).toBe("3"));
+
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Scenario" }),
+      "thess-medium",
+    );
+    expect(await screen.findByText("Loading the scenario…")).toBeInTheDocument();
+    expect(locationsOnMap()).toBe("3");
+    expect(screen.getByRole("region", { name: "Legend" })).toHaveTextContent("thess-small");
+
+    reply([200, scenario("thess-medium", 7)]);
+    await waitFor(() => expect(locationsOnMap()).toBe("7"));
+  });
+
+  it("never shows one area's scenario on another area", async () => {
+    const OTHER = { ...summary("otherville", "Otherville"), has_buildings: false };
+    serve({
+      "/api/areas": [200, [THESS, OTHER]],
+      "/api/areas/thessaloniki": [200, detail(THESS, 22)],
+      "/api/areas/otherville": [200, detail(OTHER, 17)],
+      [THESS_BUILDINGS]: [200, buildings(5, "reason")],
+      [apiPaths.scenarios("thessaloniki")]: [200, [scenarioSummary("thess-small", 3)]],
+      [apiPaths.scenario("thess-small")]: [200, scenario("thess-small", 3)],
+      [apiPaths.scenarios("otherville")]: [200, [scenarioSummary("other-small", 2)]],
+      [apiPaths.scenario("other-small")]: new Promise<Reply>(() => {}),
+    });
+    render(<App />);
+    await userEvent.click(await screen.findByRole("radio", { name: "Scenario" }));
+    await waitFor(() => expect(locationsOnMap()).toBe("3"));
+    await userEvent.selectOptions(screen.getByLabelText("Area"), "otherville");
+    expect(await screen.findByText("Loading the scenario…")).toBeInTheDocument();
+    expect(locationsOnMap()).toBe("");
+    expect(screen.queryByRole("region", { name: "Legend" })).toBeNull();
+  });
+
   it("shows another scenario when it is chosen", async () => {
     render(<App />);
     await userEvent.click(await screen.findByRole("radio", { name: "Scenario" }));

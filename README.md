@@ -52,9 +52,9 @@ http://127.0.0.1:5173. It shows an area and its imputed buildings, coloured by
 why they count as residential, their floors or where the floors come from, with
 a legend that explains each colour; hover or click a building for details.
 The scenario view shows a generated scenario's locations, coloured by dense
-area and sized by visits per week; click one for its visits. The web app's TypeScript types are generated from the API
-(`make api-types` after changing API models; `make validate` fails if they are
-out of date).
+area and sized by visits per week; click one for its visits. The web app's
+TypeScript types are generated from the API (`make api-types` after changing
+API models; `make validate` fails if they are out of date).
 
 Place names are resolved with Nominatim; set `MAP_ROUTING_USER_AGENT` to
 identify yourself if you use it a lot. Data lives in `./data` (override with

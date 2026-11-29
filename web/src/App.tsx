@@ -43,6 +43,8 @@ export function App() {
   const slug = chosen ?? areas.data?.[0]?.slug ?? null;
   // From the list, not the area's details, so buildings load in parallel with them.
   const hasBuildings = areas.data?.find((a) => a.slug === slug)?.has_buildings ?? false;
+  // An area without buildings can only show a scenario. `chosenView` keeps the user's
+  // own choice, so back in an area with buildings, the view they chose returns.
   const view: View = hasBuildings ? chosenView : "scenario";
   const area = useResource<AreaDetail>(slug ? apiPaths.area(slug) : null);
   const buildings = useResource<BuildingCollection>(
@@ -70,6 +72,16 @@ export function App() {
     setLast({ slug, data: buildings.data });
   }
   const shown = buildings.data ?? (buildings.loading && last?.slug === slug ? last.data : null);
+
+  // The same for scenarios: while another scenario of this area loads, keep the last
+  // one (a scenario knows its area, so no slug needs remembering).
+  const [lastScenario, setLastScenario] = useState<ScenarioDetail | null>(null);
+  if (scenario.data && scenario.data !== lastScenario) {
+    setLastScenario(scenario.data);
+  }
+  const shownScenario =
+    scenario.data ??
+    (scenario.loading && lastScenario?.summary.area_slug === slug ? lastScenario : null);
 
   const buildingsSection = (
     <>
@@ -99,8 +111,8 @@ export function App() {
       )}
       {scenario.loading && <p>Loading the scenario…</p>}
       {scenario.error && <p role="alert">Cannot load the scenario: {scenario.error}</p>}
-      {scenario.data && (
-        <Legend legend={scenario.data.legend} colours={groupColours(scenario.data.legend.items)} />
+      {shownScenario && (
+        <Legend legend={shownScenario.legend} colours={groupColours(shownScenario.legend.items)} />
       )}
     </>
   );
@@ -126,7 +138,7 @@ export function App() {
           boundary={area.data?.boundary ?? null}
           bounds={area.data?.bounds ?? null}
           buildings={shown}
-          scenario={scenario.data ?? null}
+          scenario={shownScenario}
         />
       </main>
     </div>

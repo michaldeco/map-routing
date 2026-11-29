@@ -8,7 +8,13 @@ interface Props {
   hasBuildings: boolean;
 }
 
-/** Two radio buttons; a fieldset groups them under one name for screen readers. */
+/**
+ * Radio buttons, one per view; a fieldset groups them under one name for screen
+ * readers. Radio buttons rather than a toggle: a toggle means "on or off" (and is
+ * announced so), but here both choices are things to show, each with its own label.
+ * Radio buttons also grow with the views later milestones add (clusters, weekdays,
+ * routes; see docs/UI_PLAN.md); with many views, tabs would fit better.
+ */
 export function ViewSwitch({ view, onChange, hasBuildings }: Props) {
   return (
     <fieldset className="view-switch">
