@@ -6,13 +6,18 @@ import {
   type AreaSummary,
   type BuildingCollection,
   DEFAULT_BUILDING_OPTIONS,
+  type ScenarioDetail,
+  type ScenarioSummary,
 } from "./api/client";
 import { useResource } from "./api/useResource";
 import { AreaPanel } from "./components/AreaPanel";
 import { BuildingControls } from "./components/BuildingControls";
 import { Legend } from "./components/Legend";
 import { MapView } from "./components/MapView";
+import { ScenarioPanel } from "./components/ScenarioPanel";
+import { type View, ViewSwitch } from "./components/ViewSwitch";
 import { categoryColours } from "./map/buildings";
+import { groupColours } from "./map/scenario";
 
 /**
  * The whole page: control panel on the left, map on the right.
@@ -25,17 +30,36 @@ import { categoryColours } from "./map/buildings";
  * The building options are state here, not in the controls, because two parts depend
  * on them: the controls show them and the request URL is built from them. Every
  * change gives a new URL, which `useResource` then loads.
+ *
+ * The map shows either the area's buildings or one of its scenarios (`view`); only
+ * the shown view's data is loaded.
  */
 export function App() {
   const areas = useResource<AreaSummary[]>(apiPaths.areas);
   const [chosen, setChosen] = useState<string | null>(null);
+  const [chosenView, setChosenView] = useState<View>("buildings");
   const [options, setOptions] = useState(DEFAULT_BUILDING_OPTIONS);
+  const [chosenScenario, setChosenScenario] = useState<string | null>(null);
   const slug = chosen ?? areas.data?.[0]?.slug ?? null;
   // From the list, not the area's details, so buildings load in parallel with them.
   const hasBuildings = areas.data?.find((a) => a.slug === slug)?.has_buildings ?? false;
+  // An area without buildings can only show a scenario. `chosenView` keeps the user's
+  // own choice, so back in an area with buildings, the view they chose returns.
+  const view: View = hasBuildings ? chosenView : "scenario";
   const area = useResource<AreaDetail>(slug ? apiPaths.area(slug) : null);
   const buildings = useResource<BuildingCollection>(
-    slug && hasBuildings ? apiPaths.buildings(slug, options) : null,
+    slug && view === "buildings" ? apiPaths.buildings(slug, options) : null,
+  );
+  const scenarios = useResource<ScenarioSummary[]>(
+    slug && view === "scenario" ? apiPaths.scenarios(slug) : null,
+  );
+  // The chosen scenario if it belongs to this area, otherwise the area's first one.
+  const scenarioName =
+    scenarios.data?.find((s) => s.name === chosenScenario)?.name ??
+    scenarios.data?.[0]?.name ??
+    null;
+  const scenario = useResource<ScenarioDetail>(
+    scenarioName ? apiPaths.scenario(scenarioName) : null,
   );
 
   // While new buildings load (another colouring or sample), keep showing the last
@@ -49,6 +73,50 @@ export function App() {
   }
   const shown = buildings.data ?? (buildings.loading && last?.slug === slug ? last.data : null);
 
+  // The same for scenarios: while another scenario of this area loads, keep the last
+  // one (a scenario knows its area, so no slug needs remembering).
+  const [lastScenario, setLastScenario] = useState<ScenarioDetail | null>(null);
+  if (scenario.data && scenario.data !== lastScenario) {
+    setLastScenario(scenario.data);
+  }
+  const shownScenario =
+    scenario.data ??
+    (scenario.loading && lastScenario?.summary.area_slug === slug ? lastScenario : null);
+
+  const buildingsSection = (
+    <>
+      <h2>Buildings</h2>
+      <BuildingControls options={options} onChange={setOptions} sampled={shown?.sampled ?? true} />
+      {buildings.loading && <p>Loading buildings…</p>}
+      {buildings.error && <p role="alert">Cannot load buildings: {buildings.error}</p>}
+      {shown && (
+        <Legend
+          legend={shown.legend}
+          colours={categoryColours(shown.colour_by, shown.legend.items)}
+        />
+      )}
+    </>
+  );
+  const scenarioSection = (
+    <>
+      <h2>Scenario</h2>
+      {scenarios.loading && <p>Loading scenarios…</p>}
+      {scenarios.error && <p role="alert">Cannot load scenarios: {scenarios.error}</p>}
+      {scenarios.data && (
+        <ScenarioPanel
+          scenarios={scenarios.data}
+          selected={scenarioName}
+          onSelect={setChosenScenario}
+        />
+      )}
+      {scenario.loading && <p>Loading the scenario…</p>}
+      {scenario.error && <p role="alert">Cannot load the scenario: {scenario.error}</p>}
+      {shownScenario && (
+        <Legend legend={shownScenario.legend} colours={groupColours(shownScenario.legend.items)} />
+      )}
+    </>
+  );
+
   return (
     <div className="app">
       <aside className="panel">
@@ -59,31 +127,18 @@ export function App() {
           <AreaPanel areas={areas.data} selected={slug} onSelect={setChosen} area={area.data} />
         )}
         {area.error && <p role="alert">Cannot load the area: {area.error}</p>}
-        {hasBuildings && (
-          <>
-            <h2>Buildings</h2>
-            <BuildingControls
-              options={options}
-              onChange={setOptions}
-              sampled={shown?.sampled ?? true}
-            />
-            {buildings.loading && <p>Loading buildings…</p>}
-            {buildings.error && <p role="alert">Cannot load buildings: {buildings.error}</p>}
-            {shown && (
-              <Legend
-                legend={shown.legend}
-                colours={categoryColours(shown.colour_by, shown.legend.items)}
-              />
-            )}
-          </>
+        {areas.data && (
+          <ViewSwitch view={view} onChange={setChosenView} hasBuildings={hasBuildings} />
         )}
+        {view === "buildings" && buildingsSection}
+        {view === "scenario" && scenarioSection}
       </aside>
       <main className="map-container">
         <MapView
           boundary={area.data?.boundary ?? null}
           bounds={area.data?.bounds ?? null}
           buildings={shown}
-          scenario={null} // the scenario view comes next
+          scenario={shownScenario}
         />
       </main>
     </div>

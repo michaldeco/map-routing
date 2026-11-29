@@ -74,6 +74,22 @@ body,
   margin-bottom: 12px;
 }
 
+/* Buildings / scenario: radio buttons in one row. */
+.view-switch {
+  display: flex;
+  gap: 16px;
+  border: none;
+  padding: 0;
+  margin: 16px 0 0;
+}
+
+.view-switch legend {
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding: 0;
+  margin-bottom: 4px;
+}
+
 .legend h2 {
   font-size: 0.95rem;
 }
