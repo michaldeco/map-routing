@@ -46,7 +46,10 @@ endpoint can be tried at http://127.0.0.1:8000/docs. See
 
 ## Web app (in progress)
 
-`make dev` runs the API and the web app (`web/`: React, TypeScript, Vite,
+`make ui` builds the web app and opens it in the browser, served together with
+the API by one local server (`map-routing ui`, http://127.0.0.1:8000).
+
+For development, `make dev` runs the API and the web app (`web/`: React, TypeScript, Vite,
 MapLibre GL JS on OpenFreeMap tiles) with live reload: open
 http://127.0.0.1:5173. It shows an area and its imputed buildings, coloured by
 why they count as residential, their floors or where the floors come from, with
@@ -69,6 +72,7 @@ make validate   # Python: ruff, black, pytest; web: types, tsc, ESLint, Prettier
                 # Vitest, Playwright browser test
 make format     # ruff fixes + black; Prettier for web/
 make dev        # API + web app with live reload
+make ui         # build the web app and open it (one server)
 make            # list all commands
 ```
 

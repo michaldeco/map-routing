@@ -1,7 +1,7 @@
 # Development commands. Run `make` or `make help` for the list.
 
 .DEFAULT_GOAL := help
-.PHONY: help install test lint format format-check validate clean api dev \
+.PHONY: help install test lint format format-check validate clean api dev ui \
 	api-types api-types-check web-validate web-e2e web-build
 
 help: ## Show available commands
@@ -59,6 +59,9 @@ api: ## Run the API on http://127.0.0.1:8000 with reload (try it at /docs)
 
 dev: web/node_modules ## API + web dev server with live reload: http://127.0.0.1:5173
 	scripts/dev.sh
+
+ui: web-build ## Build the web app and open it, served with the API: http://127.0.0.1:8000
+	uv run map-routing ui
 
 clean: ## Remove caches (keeps data/ and .venv)
 	rm -rf .pytest_cache .ruff_cache web/dist web/test-results web/playwright-report

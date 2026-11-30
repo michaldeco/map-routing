@@ -128,7 +128,7 @@ PR 4 is split in four (at most about 500 changed lines each):
   legend.
 - Browser test: the scenario view draws the locations, popup on click.
 
-### PR 4c: dense areas (branch `ui-scenario-dense-areas`)
+### PR 4c: dense areas (branch `ui-scenario-dense-areas`, merged)
 
 - Dense-area centres (pins) and spread circles at 1σ and 2σ, drawn as polygons
   in metres (MapLibre's own circles have a radius in pixels); circles under the
@@ -136,8 +136,11 @@ PR 4 is split in four (at most about 500 changed lines each):
 
 ### PR 4d: one command (branch `ui-command`)
 
-- `map-routing ui`: FastAPI serves the API and the built frontend, opens the
-  browser; logging configured for the `api` and `ui` commands.
+- `map-routing ui` (`make ui`): FastAPI serves the API and the built frontend
+  (`web/dist`) from one server and opens the browser once it listens.
+- Logging for the `api` and `ui` commands: our `map_routing` loggers get
+  uvicorn's console format with the logger name, from INFO up (before, our
+  warnings came out unformatted through Python's last-resort handler).
 
 ### PR 5: finishing (branch `ui-finish`)
 
