@@ -131,6 +131,19 @@ command, inputs and outputs, so each can be tested and rerun alone.
   definitions?). Test a moderate load (~2 visits per building per week) and
   the 5,000-visits-per-week case.
 - Generated scenarios are not committed (gitignored); regenerate them with `scenario generate`.
+- Idea (not decided): weight the sampling by building size. Today every
+  residential building is one equally likely candidate, so the density of
+  picks follows the density of *buildings*: family-house colonies (many small
+  buildings close together) get crowded, while panel blocks with ~100 flats
+  each stand far apart. In Petržalka (2026-11-30), buildings with over 50
+  residential neighbours within 200 m (median 113 m², 2 floors) were 20 % of
+  the pool but 31 % of the `full` scenario's picks; 71 % of them were picked.
+  Options: weight by floor area (footprint × floors) or by number of flats
+  when tagged (`building:flats`), or leave houses out, depending on whether
+  houses are customers. Related: `full` takes 1,000 of Petržalka's 2,222
+  residential buildings without repeats, so the centres run out of buildings
+  and later picks spread beyond 2σ; a size relative to the pool (or a warning)
+  would avoid that.
 
 #### Later: user import (another source of scenarios)
 

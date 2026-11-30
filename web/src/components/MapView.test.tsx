@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Boundary, BuildingCollection, ScenarioDetail } from "../api/client";
 import { BUILDINGS_LAYER, BUILDINGS_SOURCE, OTHER_COLOUR, PALETTE } from "../map/buildings";
+import { CENTRES_LAYER, DENSE_AREAS_SOURCE, SPREAD_LAYER } from "../map/denseAreas";
 import { SCENARIO_LAYER, SCENARIO_SOURCE } from "../map/scenario";
 import { BOUNDARY_SOURCE } from "../map/style";
 import { MapView } from "./MapView";
@@ -344,7 +345,7 @@ describe("MapView", () => {
     const scenario = scenarioOf("area1", "area1", "outlier");
     rerender(<MapView boundary={BOUNDARY} bounds={BOUNDS} buildings={null} scenario={scenario} />);
     expect(map.sources[SCENARIO_SOURCE]!.setData).toHaveBeenLastCalledWith(scenario);
-    expect(map.setPaintProperty).toHaveBeenLastCalledWith(SCENARIO_LAYER, "circle-color", [
+    expect(map.setPaintProperty).toHaveBeenCalledWith(SCENARIO_LAYER, "circle-color", [
       "match",
       ["get", "group"],
       "area1",
@@ -373,5 +374,29 @@ describe("MapView", () => {
     map.fire(`click:${SCENARIO_LAYER}`, event);
     expect(popups.at(-1)!.content).toHaveTextContent("Visits per week2Visit length24 min");
     expect(popups.at(-1)!.content).toHaveTextContent("Allowed daysMon, Tue");
+  });
+
+  it("draws the dense areas in their groups' colours, and explains a pin on hover", () => {
+    const scenario = {
+      ...scenarioOf("area1"),
+      dense_areas: [{ group: "area1", lon: 0.5, lat: 0.5, sigma_m: 700, weight: 0.5 }],
+    };
+    render(<MapView boundary={BOUNDARY} bounds={BOUNDS} buildings={null} scenario={scenario} />);
+    const map = loadedMap();
+    const drawn = map.sources[DENSE_AREAS_SOURCE]!.setData.mock.lastCall![0] as {
+      features: { geometry: { type: string } }[];
+    };
+    expect(drawn.features.map((f) => f.geometry.type)).toEqual(["Polygon", "Polygon", "Point"]);
+    // The same colour per group as the locations: area1 gets the first palette colour.
+    const byGroup = ["match", ["get", "group"], "area1", PALETTE[0], expect.any(String)];
+    expect(map.setPaintProperty).toHaveBeenCalledWith(SCENARIO_LAYER, "circle-color", byGroup);
+    expect(map.setPaintProperty).toHaveBeenCalledWith(SPREAD_LAYER, "line-color", byGroup);
+    expect(map.setPaintProperty).toHaveBeenCalledWith(CENTRES_LAYER, "circle-color", byGroup);
+
+    const pin = { lngLat: [0.5, 0.5], features: [drawn.features[2]] };
+    map.fire(`mousemove:${CENTRES_LAYER}`, pin);
+    expect(popups.at(-1)!.text).toBe("area1: area1!");
+    map.fire(`click:${CENTRES_LAYER}`, pin);
+    expect(popups.at(-1)!.content).toHaveTextContent("Typical spread700 m");
   });
 });

@@ -16,6 +16,7 @@ import type {
   Bounds,
   BuildingCollection,
   BuildingProperties,
+  DenseAreaDetail,
   LegendItem,
   LocationProperties,
   ScenarioDetail,
@@ -36,6 +37,14 @@ import {
   SCENARIO_LAYER,
   SCENARIO_SOURCE,
 } from "../map/scenario";
+import {
+  addDenseAreaLayers,
+  CENTRES_LAYER,
+  DENSE_AREAS_SOURCE,
+  denseAreaDetails,
+  denseAreaFeatures,
+  SPREAD_LAYER,
+} from "../map/denseAreas";
 import { addBoundaryLayers, BASEMAP_STYLE, BOUNDARY_SOURCE } from "../map/style";
 
 interface Props {
@@ -49,22 +58,33 @@ const FIT_PADDING_PX = 40;
 const EMPTY = { type: "FeatureCollection", features: [] } as const;
 
 /** Layers of dots with a hover tooltip (the dot's colour and what it means) and a
- * details popup on click. `property` holds the dot's legend value.
+ * details popup on click. `property` holds the dot's legend value, and `legend` names
+ * the legend that explains it (the pins share the scenario's legend).
  *
- * The layers share one tooltip and one details popup, which is enough because the
- * app shows one layer at a time (buildings or a scenario). Showing both at once
- * would need hover and click to pick the topmost dot under the mouse, and a data
- * change to close only its own layer's popup. */
+ * The layers share one tooltip and one details popup. That is enough because the
+ * app shows either the buildings or a scenario, never both, and a scenario's two
+ * layers change together. Overlapping layers (the pins sit on top of the locations)
+ * are listed bottom to top: MapLibre runs the handlers in the order they were added,
+ * so where both are under the mouse, the top layer's tooltip and popup come last
+ * and stay. */
 const POINT_LAYERS = [
   {
     id: BUILDINGS_LAYER,
     property: "category",
+    legend: "buildings",
     details: (p: object) => buildingDetails(p as Partial<BuildingProperties>),
   },
   {
     id: SCENARIO_LAYER,
     property: "group",
+    legend: "scenario",
     details: (p: object) => locationDetails(p as Partial<LocationProperties>),
+  },
+  {
+    id: CENTRES_LAYER,
+    property: "group",
+    legend: "scenario",
+    details: (p: object) => denseAreaDetails(p as Partial<DenseAreaDetail>),
   },
 ];
 
@@ -81,7 +101,8 @@ setWorkerUrl(workerUrl);
 export function MapView({ boundary, bounds, buildings, scenario }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  // Legend explanations by layer and legend value, for the hover text. A ref, not
+  // Legend explanations by legend ("buildings", "scenario") and legend value, for the
+  // hover text. A ref, not
   // state: the mouse handlers are registered once and read the current value when
   // they run.
   const explanations = useRef<Record<string, Record<string, string>>>({});
@@ -110,6 +131,7 @@ export function MapView({ boundary, bounds, buildings, scenario }: Props) {
       addBoundaryLayers(map);
       addBuildingLayers(map); // added after the boundary, so drawn on top of it
       addScenarioLayers(map);
+      addDenseAreaLayers(map, SCENARIO_LAYER); // circles under the locations
       setReady(true);
     });
 
@@ -129,7 +151,7 @@ export function MapView({ boundary, bounds, buildings, scenario }: Props) {
         const value = String(e.features?.[0]?.properties[layer.property] ?? "");
         tooltip
           .setLngLat(e.lngLat)
-          .setText(legendSummary(value, explanations.current[layer.id]?.[value]))
+          .setText(legendSummary(value, explanations.current[layer.legend]?.[value]))
           .addTo(map);
       });
       map.on("mouseleave", layer.id, () => {
@@ -196,7 +218,7 @@ export function MapView({ boundary, bounds, buildings, scenario }: Props) {
     if (!ready || !map) return;
     closePopups.current(); // they may describe a building that is no longer shown
     const colours = buildings ? categoryColours(buildings.colour_by, buildings.legend.items) : {};
-    explanations.current[BUILDINGS_LAYER] = legendExplanations(buildings);
+    explanations.current.buildings = legendExplanations(buildings);
     map.getSource<GeoJSONSource>(BUILDINGS_SOURCE)?.setData(buildings ?? EMPTY);
     map.setPaintProperty(BUILDINGS_LAYER, "circle-color", colourExpression(colours));
     const onIdle = () => setDrawnBuildings(buildings);
@@ -212,9 +234,16 @@ export function MapView({ boundary, bounds, buildings, scenario }: Props) {
     if (!ready || !map) return;
     closePopups.current();
     const colours = scenario ? groupColours(scenario.legend.items) : {};
-    explanations.current[SCENARIO_LAYER] = legendExplanations(scenario);
+    explanations.current.scenario = legendExplanations(scenario);
     map.getSource<GeoJSONSource>(SCENARIO_SOURCE)?.setData(scenario ?? EMPTY);
-    map.setPaintProperty(SCENARIO_LAYER, "circle-color", colourExpression(colours, "group"));
+    map
+      .getSource<GeoJSONSource>(DENSE_AREAS_SOURCE)
+      ?.setData(scenario ? denseAreaFeatures(scenario.dense_areas) : EMPTY);
+    // One colour expression for the locations and their dense areas' circles and pins.
+    const byGroup = colourExpression(colours, "group");
+    map.setPaintProperty(SCENARIO_LAYER, "circle-color", byGroup);
+    map.setPaintProperty(SPREAD_LAYER, "line-color", byGroup);
+    map.setPaintProperty(CENTRES_LAYER, "circle-color", byGroup);
     const onIdle = () => setDrawnScenario(scenario);
     map.once("idle", onIdle);
     return () => {
