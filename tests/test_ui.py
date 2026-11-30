@@ -73,12 +73,19 @@ def test_the_browser_opens_only_once_the_server_listens(monkeypatch):
 
 @pytest.fixture
 def restore_logging():
-    """`dictConfig` changes global logging; put our logger back for other tests."""
+    """`dictConfig` changes global logging: it gives our and uvicorn's loggers handlers
+    that write to this test's captured stderr, which is closed afterwards. Put every
+    logger it configures back as it was, so later tests log normally."""
+    saved = {}
+    for name in ["map_routing", *LOGGING_CONFIG["loggers"]]:
+        logger = logging.getLogger(name)
+        saved[name] = (logger.handlers[:], logger.propagate, logger.level)
     yield
-    logger = logging.getLogger("map_routing")
-    logger.handlers.clear()
-    logger.propagate = True
-    logger.setLevel(logging.NOTSET)
+    for name, (handlers, propagate, level) in saved.items():
+        logger = logging.getLogger(name)
+        logger.handlers[:] = handlers
+        logger.propagate = propagate
+        logger.setLevel(level)
 
 
 def test_our_messages_look_like_uvicorns_with_their_source(capsys, restore_logging):
