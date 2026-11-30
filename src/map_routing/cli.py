@@ -1,14 +1,11 @@
 """Command-line interface: `map-routing area|buildings|scenario ...`."""
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, get_args
+from typing import Annotated, get_args
 
 import typer
 
 from map_routing.settings import load_settings
-
-if TYPE_CHECKING:  # for type hints only: uvicorn is imported when a server starts
-    import uvicorn
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -276,7 +273,6 @@ def view_cmd(
 #: this file's location, so it works when running from the repository (as `uv run`
 #: does); an installed copy needs `--web-dir`.
 WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
-HOST = "127.0.0.1"  # this machine only: the API has no authentication
 
 
 @app.command("api")
@@ -287,19 +283,13 @@ def api_cmd(
     """Run the read-only API on http://127.0.0.1 (try it at /docs)."""
     import uvicorn
 
-    from map_routing.logs import logging_config
+    from map_routing.server import HOST, server_options
 
     # Printed before the server binds; if the port is taken, uvicorn's error follows.
     typer.echo(f"Starting the API on http://{HOST}:{port}  (docs: http://{HOST}:{port}/docs)")
     # An import string, not an app: restarting on changes needs to import it anew.
     uvicorn.run(
-        "map_routing.api.app:app_factory",
-        factory=True,
-        host=HOST,
-        port=port,
-        reload=reload,
-        log_config=logging_config(),
-        log_level="warning",  # uvicorn's own lines: only problems
+        "map_routing.api.app:app_factory", factory=True, reload=reload, **server_options(port)
     )
 
 
@@ -321,38 +311,8 @@ def ui_cmd(
             param_hint="--web-dir",
         )
     from map_routing.api.app import create_app
+    from map_routing.server import HOST, serve
 
     url = f"http://{HOST}:{port}"
     typer.echo(f"Starting map-routing on {url}  (Ctrl+C to stop)")
     serve(create_app(load_settings(), web_dir=web_dir), port, open_url=None if no_browser else url)
-
-
-def serve(server_app: object, port: int, open_url: str | None = None) -> None:
-    """Run `server_app` until Ctrl+C; open `open_url` in the browser once it listens
-    (opening it earlier could show a "cannot connect" page)."""
-    import threading
-
-    import uvicorn
-
-    from map_routing.logs import logging_config
-
-    config = uvicorn.Config(
-        server_app, host=HOST, port=port, log_config=logging_config(), log_level="warning"
-    )
-    server = uvicorn.Server(config)
-    if open_url:
-        threading.Thread(target=open_when_started, args=(server, open_url), daemon=True).start()
-    server.run()
-
-
-def open_when_started(server: uvicorn.Server, url: str, poll_s: float = 0.05) -> None:
-    """Wait until the server listens, then open `url`; give up if it stops first
-    (e.g. the port is taken, which uvicorn reports itself)."""
-    import time
-    import webbrowser
-
-    while not server.started:
-        if server.should_exit:
-            return
-        time.sleep(poll_s)
-    webbrowser.open(url)
