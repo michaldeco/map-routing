@@ -77,7 +77,8 @@ function buildings(area: (typeof AREAS)[number], colourBy: string) {
   };
 }
 
-/** One scenario with a location at the area's centre (like the building there). */
+/** One scenario with a location at the area's centre (like the building there), and
+ * a dense area away from it, so its pin does not cover that location. */
 function scenario(area: (typeof AREAS)[number]) {
   const { west: w, south: s, east: e, north: n } = area.bounds;
   const summary = {
@@ -112,7 +113,9 @@ function scenario(area: (typeof AREAS)[number]) {
     type: "FeatureCollection",
     summary,
     features: [location],
-    dense_areas: [],
+    dense_areas: [
+      { group: "area1", lon: w + 0.75 * (e - w), lat: s + 0.75 * (n - s), sigma_m: 300, weight: 1 },
+    ],
     legend: {
       title: `${summary.name}: 1 location`,
       subtitle: "",
@@ -195,6 +198,11 @@ test("buildings are drawn, follow the colouring and show details on click", asyn
 test("the scenario view draws the locations and shows details on click", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  // MapLibre reports an invalid layer style (e.g. of the dense-area circles and pins)
+  // on the console, not as a page error.
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
   await fakeBackend(page);
 
   await page.goto("/");

@@ -122,7 +122,7 @@ PR 4 is split in four (at most about 500 changed lines each):
   sized by visits per week; hover text and a details popup, shared with the
   buildings.
 
-### PR 4b: scenario view (branch `ui-web-scenarios`)
+### PR 4b: scenario view (branch `ui-web-scenarios`, merged)
 
 - View switch (buildings / scenario), scenario selector with a short summary,
   legend.
@@ -130,7 +130,9 @@ PR 4 is split in four (at most about 500 changed lines each):
 
 ### PR 4c: dense areas (branch `ui-scenario-dense-areas`)
 
-- Dense-area centres and spread circles.
+- Dense-area centres (pins) and spread circles at 1σ and 2σ, drawn as polygons
+  in metres (MapLibre's own circles have a radius in pixels); circles under the
+  locations, pins on top, with hover text and a popup like the other dots.
 
 ### PR 4d: one command (branch `ui-command`)
 

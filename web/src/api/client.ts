@@ -17,6 +17,7 @@ export type LegendItem = Schemas["LegendItem"];
 export type ScenarioSummary = Schemas["ScenarioSummary"];
 export type ScenarioDetail = Schemas["ScenarioDetail"];
 export type LocationProperties = Schemas["LocationProperties"];
+export type DenseAreaDetail = Schemas["DenseAreaDetail"];
 /** Which imputation result the building colours show. */
 export type ColourBy = BuildingCollection["colour_by"];
 

@@ -16,6 +16,7 @@ import type {
   Bounds,
   BuildingCollection,
   BuildingProperties,
+  DenseAreaDetail,
   LegendItem,
   LocationProperties,
   ScenarioDetail,
@@ -36,6 +37,13 @@ import {
   SCENARIO_LAYER,
   SCENARIO_SOURCE,
 } from "../map/scenario";
+import {
+  addDenseAreaLayers,
+  CENTRES_LAYER,
+  DENSE_AREAS_SOURCE,
+  denseAreaDetails,
+  denseAreaFeatures,
+} from "../map/denseAreas";
 import { addBoundaryLayers, BASEMAP_STYLE, BOUNDARY_SOURCE } from "../map/style";
 
 interface Props {
@@ -51,10 +59,12 @@ const EMPTY = { type: "FeatureCollection", features: [] } as const;
 /** Layers of dots with a hover tooltip (the dot's colour and what it means) and a
  * details popup on click. `property` holds the dot's legend value.
  *
- * The layers share one tooltip and one details popup, which is enough because the
- * app shows one layer at a time (buildings or a scenario). Showing both at once
- * would need hover and click to pick the topmost dot under the mouse, and a data
- * change to close only its own layer's popup. */
+ * The layers share one tooltip and one details popup. That is enough because the
+ * app shows either the buildings or a scenario, never both, and a scenario's two
+ * layers change together. Overlapping layers (the pins sit on top of the locations)
+ * are listed bottom to top: MapLibre runs the handlers in the order they were added,
+ * so where both are under the mouse, the top layer's tooltip and popup come last
+ * and stay. */
 const POINT_LAYERS = [
   {
     id: BUILDINGS_LAYER,
@@ -65,6 +75,11 @@ const POINT_LAYERS = [
     id: SCENARIO_LAYER,
     property: "group",
     details: (p: object) => locationDetails(p as Partial<LocationProperties>),
+  },
+  {
+    id: CENTRES_LAYER,
+    property: "group",
+    details: (p: object) => denseAreaDetails(p as Partial<DenseAreaDetail>),
   },
 ];
 
@@ -110,6 +125,7 @@ export function MapView({ boundary, bounds, buildings, scenario }: Props) {
       addBoundaryLayers(map);
       addBuildingLayers(map); // added after the boundary, so drawn on top of it
       addScenarioLayers(map);
+      addDenseAreaLayers(map, SCENARIO_LAYER); // circles under the locations
       setReady(true);
     });
 
@@ -213,7 +229,11 @@ export function MapView({ boundary, bounds, buildings, scenario }: Props) {
     closePopups.current();
     const colours = scenario ? groupColours(scenario.legend.items) : {};
     explanations.current[SCENARIO_LAYER] = legendExplanations(scenario);
+    explanations.current[CENTRES_LAYER] = explanations.current[SCENARIO_LAYER];
     map.getSource<GeoJSONSource>(SCENARIO_SOURCE)?.setData(scenario ?? EMPTY);
+    map
+      .getSource<GeoJSONSource>(DENSE_AREAS_SOURCE)
+      ?.setData(scenario ? denseAreaFeatures(scenario.dense_areas, colours) : EMPTY);
     map.setPaintProperty(SCENARIO_LAYER, "circle-color", colourExpression(colours, "group"));
     const onIdle = () => setDrawnScenario(scenario);
     map.once("idle", onIdle);
