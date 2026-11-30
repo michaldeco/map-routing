@@ -49,21 +49,16 @@ describe("circleRing", () => {
 const AREA1 = { group: "area1", lon: 22.94, lat: 40.63, sigma_m: 700, weight: 0.5 };
 
 describe("denseAreaFeatures", () => {
-  it("gives each dense area two circles and a pin, in its group's colour", () => {
-    const { features } = denseAreaFeatures([AREA1], { area1: "#4e79a7" });
-    expect(features.map((f) => [f.geometry.type, f.properties.kind, f.properties.colour])).toEqual([
-      ["Polygon", "spread", "#4e79a7"],
-      ["Polygon", "spread", "#4e79a7"],
-      ["Point", "centre", "#4e79a7"],
+  it("gives each dense area two circles, the inner one marked, and a pin", () => {
+    const { features } = denseAreaFeatures([AREA1]);
+    expect(features.map((f) => [f.geometry.type, f.properties.group])).toEqual([
+      ["Polygon", "area1"],
+      ["Polygon", "area1"],
+      ["Point", "area1"],
     ]);
-    expect(features.map((f) => f.properties.multiple)).toEqual([1, 2, undefined]);
+    expect(features.slice(0, 2).map((f) => f.properties.inner)).toEqual([true, false]);
     expect(features[2]!.geometry.coordinates).toEqual([22.94, 40.63]);
-  });
-
-  it("keeps a pin a pin even if the API adds fields named `kind` or `colour`", () => {
-    const withClash = { ...AREA1, kind: "spread", colour: "#000000" };
-    const { features } = denseAreaFeatures([withClash], { area1: "#4e79a7" });
-    expect(features[2]!.properties).toMatchObject({ kind: "centre", colour: "#4e79a7" });
+    expect(features[2]!.properties).toEqual(AREA1); // for the hover text and popup
   });
 });
 

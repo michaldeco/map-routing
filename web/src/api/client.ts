@@ -18,6 +18,8 @@ export type ScenarioSummary = Schemas["ScenarioSummary"];
 export type ScenarioDetail = Schemas["ScenarioDetail"];
 export type LocationProperties = Schemas["LocationProperties"];
 export type DenseAreaDetail = Schemas["DenseAreaDetail"];
+export type PointGeometry = Schemas["PointGeometry"];
+export type PolygonGeometry = Schemas["PolygonGeometry"];
 /** Which imputation result the building colours show. */
 export type ColourBy = BuildingCollection["colour_by"];
 

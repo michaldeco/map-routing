@@ -7,8 +7,8 @@
  */
 import type { Map as MapLibreMap } from "maplibre-gl";
 
-import type { DenseAreaDetail } from "../api/client";
-import { detailsList } from "./buildings";
+import type { DenseAreaDetail, PointGeometry, PolygonGeometry } from "../api/client";
+import { detailsList, OTHER_COLOUR } from "./buildings";
 
 export const DENSE_AREAS_SOURCE = "dense-areas";
 export const SPREAD_LAYER = "dense-area-spread";
@@ -22,13 +22,13 @@ const CIRCLE_POINTS = 64;
 const SPREAD_MULTIPLES = [1, 2];
 const PIN_OUTLINE = "#1d2430";
 
-type Position = [number, number]; // [longitude, latitude]
-/** The GeoJSON this module draws: circles (polygons) and pins (points). */
+type Position = PointGeometry["coordinates"]; // [longitude, latitude]
+/** The GeoJSON this module draws: circles (polygons) and pins (points). Their colour
+ * comes from `group`, like the locations' (see MapView). */
 interface DenseAreaFeature {
   type: "Feature";
-  geometry:
-    { type: "Polygon"; coordinates: Position[][] } | { type: "Point"; coordinates: Position };
-  properties: Record<string, string | number>;
+  geometry: PolygonGeometry | PointGeometry;
+  properties: Record<string, string | number | boolean>;
 }
 
 /**
@@ -75,14 +75,13 @@ export function circleRing(
   return ring;
 }
 
-/** Circles and pins of every dense area, each in its group's colour. */
-export function denseAreaFeatures(
-  denseAreas: DenseAreaDetail[],
-  colours: Record<string, string>,
-): { type: "FeatureCollection"; features: DenseAreaFeature[] } {
+/** Circles (polygons) and pins (points) of every dense area. */
+export function denseAreaFeatures(denseAreas: DenseAreaDetail[]): {
+  type: "FeatureCollection";
+  features: DenseAreaFeature[];
+} {
   const features: DenseAreaFeature[] = [];
   for (const d of denseAreas) {
-    const colour = colours[d.group] ?? PIN_OUTLINE;
     for (const multiple of SPREAD_MULTIPLES) {
       features.push({
         type: "Feature",
@@ -90,14 +89,14 @@ export function denseAreaFeatures(
           type: "Polygon",
           coordinates: [circleRing(d.lon, d.lat, multiple * d.sigma_m)],
         },
-        properties: { kind: "spread", group: d.group, colour, multiple },
+        // `inner`: the typical spread, drawn stronger than the outer circle.
+        properties: { group: d.group, multiple, inner: multiple === SPREAD_MULTIPLES[0] },
       });
     }
     features.push({
       type: "Feature",
       geometry: { type: "Point", coordinates: [d.lon, d.lat] },
-      // `kind` and `colour` last, so no API field of the same name can replace them.
-      properties: { ...d, kind: "centre", colour },
+      properties: d, // for the hover text and the popup
     });
   }
   return { type: "FeatureCollection", features };
@@ -115,12 +114,11 @@ export function addDenseAreaLayers(map: MapLibreMap, below: string): void {
       id: SPREAD_LAYER,
       type: "line",
       source: DENSE_AREAS_SOURCE,
-      filter: ["==", ["get", "kind"], "spread"],
+      filter: ["==", ["geometry-type"], "Polygon"],
       paint: {
-        "line-color": ["get", "colour"],
-        // The inner circle (typical spread) stronger than the outer one.
-        "line-width": ["match", ["get", "multiple"], 1, 2, 1],
-        "line-opacity": ["match", ["get", "multiple"], 1, 0.9, 0.5],
+        "line-color": OTHER_COLOUR, // set per group by MapView, like the locations'
+        "line-width": ["case", ["get", "inner"], 2, 1],
+        "line-opacity": ["case", ["get", "inner"], 0.9, 0.5],
       },
     },
     below,
@@ -129,10 +127,10 @@ export function addDenseAreaLayers(map: MapLibreMap, below: string): void {
     id: CENTRES_LAYER,
     type: "circle",
     source: DENSE_AREAS_SOURCE,
-    filter: ["==", ["get", "kind"], "centre"],
+    filter: ["==", ["geometry-type"], "Point"],
     paint: {
       "circle-radius": 7,
-      "circle-color": ["get", "colour"],
+      "circle-color": OTHER_COLOUR, // set per group by MapView
       "circle-stroke-color": PIN_OUTLINE,
       "circle-stroke-width": 2,
     },
@@ -141,8 +139,8 @@ export function addDenseAreaLayers(map: MapLibreMap, below: string): void {
 
 /** Click popup of a pin: the dense area's centre, share and spread. */
 export function denseAreaDetails(p: Partial<DenseAreaDetail>): HTMLElement {
-  const metres = (m: number | undefined) =>
-    m === undefined ? null : `${Math.round(m).toLocaleString("en")} m`;
+  const metres = (m: number | undefined, times = 1) =>
+    m === undefined ? null : `${Math.round(times * m).toLocaleString("en")} m`;
   return detailsList([
     ["Dense area", p.group],
     // The generator's target; the legend shows how many locations the area really got.
@@ -151,6 +149,6 @@ export function denseAreaDetails(p: Partial<DenseAreaDetail>): HTMLElement {
       p.weight === undefined ? null : `${Math.round(p.weight * 100)}% of locations`,
     ],
     ["Typical spread", metres(p.sigma_m)],
-    ["Outer circle", metres(p.sigma_m === undefined ? undefined : 2 * p.sigma_m)],
+    ["Outer circle", metres(p.sigma_m, 2)],
   ]);
 }
