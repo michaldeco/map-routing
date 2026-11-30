@@ -244,9 +244,13 @@ def test_broken_files_are_skipped_in_listings(tmp_path):
         ("/api/scenarios/testville-broken", "scenario generate"),
     ],
 )
-def test_broken_file_gives_a_clear_error(tmp_path, url, hint):
+def test_broken_file_gives_a_clear_error(tmp_path, url, hint, caplog):
     r = broken_data_client(tmp_path).get(url)
     assert r.status_code == 500 and hint in r.json()["detail"]
+    # The person running the server sees it too, not only the browser.
+    [record] = [rec for rec in caplog.records if rec.name == "map_routing.api.app"]
+    assert record.levelname == "ERROR"
+    assert url in record.getMessage() and hint in record.getMessage()
 
 
 def test_buildings_of_one_area_load_without_blocking_another(tmp_path, monkeypatch):
