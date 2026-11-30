@@ -38,6 +38,10 @@ interface DenseAreaFeature {
  *
  * MapLibre's own circles have a radius in pixels, so they keep their size when
  * zooming; a spread in metres must grow and shrink with the map, hence a polygon.
+ *
+ * The metres-to-degrees step treats the surface near the centre as flat, which is
+ * accurate for circles of a few kilometres at the latitudes of cities. It does not
+ * handle the poles (where cos(lat) nears 0) or circles crossing the 180° meridian.
  */
 export function circleRing(
   lon: number,
@@ -92,7 +96,8 @@ export function denseAreaFeatures(
     features.push({
       type: "Feature",
       geometry: { type: "Point", coordinates: [d.lon, d.lat] },
-      properties: { kind: "centre", colour, ...d },
+      // `kind` and `colour` last, so no API field of the same name can replace them.
+      properties: { ...d, kind: "centre", colour },
     });
   }
   return { type: "FeatureCollection", features };
@@ -140,7 +145,11 @@ export function denseAreaDetails(p: Partial<DenseAreaDetail>): HTMLElement {
     m === undefined ? null : `${Math.round(m).toLocaleString("en")} m`;
   return detailsList([
     ["Dense area", p.group],
-    ["Share", p.weight === undefined ? null : `about ${Math.round(p.weight * 100)}% of locations`],
+    // The generator's target; the legend shows how many locations the area really got.
+    [
+      "Planned share",
+      p.weight === undefined ? null : `${Math.round(p.weight * 100)}% of locations`,
+    ],
     ["Typical spread", metres(p.sigma_m)],
     ["Outer circle", metres(p.sigma_m === undefined ? undefined : 2 * p.sigma_m)],
   ]);

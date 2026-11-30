@@ -59,12 +59,18 @@ describe("denseAreaFeatures", () => {
     expect(features.map((f) => f.properties.multiple)).toEqual([1, 2, undefined]);
     expect(features[2]!.geometry.coordinates).toEqual([22.94, 40.63]);
   });
+
+  it("keeps a pin a pin even if the API adds fields named `kind` or `colour`", () => {
+    const withClash = { ...AREA1, kind: "spread", colour: "#000000" };
+    const { features } = denseAreaFeatures([withClash], { area1: "#4e79a7" });
+    expect(features[2]!.properties).toMatchObject({ kind: "centre", colour: "#4e79a7" });
+  });
 });
 
 describe("dense area popup", () => {
   it("shows the share and both spreads", () => {
     expect(denseAreaDetails(AREA1)).toHaveTextContent(
-      "Dense areaarea1Shareabout 50% of locationsTypical spread700 mOuter circle1,400 m",
+      "Dense areaarea1Planned share50% of locationsTypical spread700 mOuter circle1,400 m",
     );
   });
 });
