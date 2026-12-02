@@ -225,14 +225,25 @@ test("the scenario view draws the locations and shows details on click", async (
 
 test("switching to the scenario and back keeps the buildings' colouring", async ({ page }) => {
   await page.goto("/");
-  // TODO(exercise): check that the colouring chosen for the buildings survives a trip
-  // to the scenario view:
-  //   1. colour the buildings by floors, and wait until the legend shows it;
-  //   2. switch to the scenario view, and wait until its location is drawn;
-  //   3. switch back to the buildings;
-  //   4. check that the buildings are back, still coloured by floors (the choice, the
-  //      legend and the map), and that no scenario location is left on the map.
-  // The tests above show how to find each control and what the map element reports.
-  // Done when `make validate` passes. Replace the line below with the test.
-  throw new Error("TODO(exercise): this test is not written yet");
+
+  const map = page.getByTestId("map");
+  const legend = page.getByRole("region", { name: "Legend" });
+
+  await expect(page.getByRole("radio", { name: "Buildings" })).toBeChecked();
+  // colour the buildings by floors, and wait until the legend shows it;
+  await page.getByLabel("Colour by").selectOption("floors");
+  await expect(legend).toContainText("by floors (2)");
+  await expect(map).toHaveAttribute("data-buildings", "2");
+  // switch to the scenario view, and wait until its location is drawn;
+  await page.getByRole("radio", { name: "Scenario" }).check();
+  await expect(map).toHaveAttribute("data-locations", "1");
+  await expect(map).toHaveAttribute("data-buildings", "");
+  // switch back to the buildings;
+  await page.getByRole("radio", { name: "Buildings" }).check();
+  // check that the buildings are back, still coloured by floors (the choice,
+  // the legend and the map), and that no scenario location is left on the map.
+  await expect(page.getByLabel("Colour by")).toHaveValue("floors");
+  await expect(legend).toContainText("by floors (2)");
+  await expect(map).toHaveAttribute("data-buildings", "2");
+  await expect(map).toHaveAttribute("data-locations", "");
 });
