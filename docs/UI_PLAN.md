@@ -158,3 +158,13 @@ M3 clusters, M4 weekdays, M5 routes per cleaner and day, M6 workforce, M7
 before/after reoptimization: each adds a router module with its endpoints and a view in
 the same app.
 M9's report becomes a static build of the same frontend with embedded data.
+
+### Open point for M3: send group kinds, not names
+
+The frontend colours scenario groups by matching their names: `outlier` and
+`location` (no dense-area label) are grey, every other group gets a palette colour
+(`groupColours` in `web/src/map/scenario.ts`). The names are a hidden contract with
+the backend (`legends.py`): renaming one there would pass the backend tests and
+quietly recolour the group. Before M3 adds cluster groups, the API should say what
+kind each legend item is (e.g. `dense_area: true/false`, or a `kind` field), and the
+frontend colour by that instead of by name.

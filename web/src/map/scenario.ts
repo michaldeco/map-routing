@@ -19,13 +19,18 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
  * far from all the earlier ones. */
 const GOLDEN_ANGLE = 137.5;
 
+/** Groups that belong to no dense area: outliers, and locations without a dense-area
+ * label (`location`: an imported scenario, or one generated before the labels were
+ * recorded). They are grey, so the palette's colours always mean a dense area. */
+const NO_DENSE_AREA = new Set(["outlier", "location"]);
+
 /** Colour of each legend group: palette colours in legend order (area1, area2, ...),
- * and grey for outliers, which belong to no dense area. */
+ * and grey for the groups that belong to no dense area. */
 export function groupColours(items: LegendItem[]): Record<string, string> {
   const colours: Record<string, string> = {};
   let next = 0;
   for (const { value } of items) {
-    colours[value] = value === "outlier" ? OTHER_COLOUR : groupColour(next++);
+    colours[value] = NO_DENSE_AREA.has(value) ? OTHER_COLOUR : groupColour(next++);
   }
   return colours;
 }

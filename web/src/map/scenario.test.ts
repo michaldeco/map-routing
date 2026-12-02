@@ -17,6 +17,13 @@ describe("groupColours", () => {
     });
   });
 
+  it("keeps the palette for dense areas: locations without a label are grey", () => {
+    // An imported scenario, or one generated before the labels were recorded: its
+    // locations belong to no dense area, so they must not look like dense area 1.
+    const items = ["location", "area1"].map((value) => ({ value, count: 1, description: "" }));
+    expect(groupColours(items)).toEqual({ location: OTHER_COLOUR, area1: PALETTE[0] });
+  });
+
   it("gives every dense area its own colour, also beyond the palette's ten", () => {
     const items = Array.from({ length: 13 }, (_, i) => ({
       value: `area${i + 1}`,

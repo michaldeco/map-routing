@@ -4,6 +4,7 @@ The API tests check that legends arrive; these check what they say, case by case
 """
 
 from datetime import UTC, datetime
+from typing import get_args
 
 import geopandas as gpd
 import numpy as np
@@ -11,6 +12,7 @@ import pandas as pd
 import pytest
 
 from map_routing import legends
+from map_routing.api.models import ColourBy
 from map_routing.geo import WGS84
 from map_routing.scenario.schema import Location, Scenario, ScenarioMeta
 
@@ -120,3 +122,10 @@ def test_every_imputation_source_and_reason_has_an_explanation():
     ]
     assert all(legends.explain("floors-source", v) for v in sources)
     assert all(legends.explain("reason", v) for v in reasons)
+
+
+def test_every_colouring_and_the_scenario_legend_have_their_texts():
+    """A colouring the API accepts but without a subtitle would fail with a 500."""
+    assert set(legends.COLOUR_BY_SUBTITLE) == set(get_args(ColourBy))
+    assert all(legends.COLOUR_BY_SUBTITLE.values())
+    assert legends.SCENARIO_SUBTITLE and legends.SCENARIO_FOOTER and legends.BUILDINGS_FOOTER
