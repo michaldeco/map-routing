@@ -69,6 +69,13 @@ def test_scenario_groups_sorted_by_area_number_with_outliers_last():
     ]
 
 
+def test_every_scenario_group_is_explained():
+    """Including locations without a dense-area label (e.g. imported ones), which
+    would otherwise get a legend row without a word."""
+    assert legends.describe_group("outlier", [])
+    assert legends.describe_group(legends.LOCATION_GROUP, [])
+
+
 @pytest.mark.parametrize(
     "colour_by,value,expected",
     [

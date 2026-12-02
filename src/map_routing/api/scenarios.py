@@ -56,7 +56,7 @@ def get_scenario(name: str, store: Store) -> ScenarioDetail:
             geometry=PointGeometry(coordinates=(loc.lon, loc.lat)),
             properties=LocationProperties(
                 id=loc.id,
-                group=loc.component or "location",
+                group=legends.group_of(loc),
                 osm_id=loc.osm_id,
                 address=loc.address,
                 floors=loc.floors,

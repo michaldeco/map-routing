@@ -10,15 +10,12 @@ import re
 import geopandas as gpd
 import pandas as pd
 
-from map_routing.scenario.schema import DenseArea, Scenario
+from map_routing.scenario.schema import DenseArea, Location, Scenario
 
-# Building colourings: option name -> column in buildings.parquet.
-COLOUR_BY = {
-    "residential": "residential",
-    "reason": "residential_reason",
-    "floors-source": "floors_source",
-    "floors": "floors",
-}
+# Colourings shown as the column's own text: option name -> column in
+# buildings.parquet. "residential" and "floors" are turned into words first (see
+# `categories`). The API checks the option against its `ColourBy` before this runs.
+TEXT_COLUMNS = {"reason": "residential_reason", "floors-source": "floors_source"}
 
 # What each colouring shows (legend subtitle).
 COLOUR_BY_SUBTITLE = {
@@ -57,13 +54,11 @@ def floor_band(floors: float) -> str:
 
 def categories(buildings: gpd.GeoDataFrame, colour_by: str) -> pd.Series:
     """The legend category of each building for a colouring, as text."""
-    if colour_by not in COLOUR_BY:
-        raise ValueError(f"colour_by must be one of {list(COLOUR_BY)}")
     if colour_by == "floors":
         return buildings.floors.map(lambda f: "unknown" if pd.isna(f) else floor_band(f))
     if colour_by == "residential":
         return buildings.residential.map({True: "residential", False: "excluded"})
-    return buildings[COLOUR_BY[colour_by]].fillna("none").astype(str)
+    return buildings[TEXT_COLUMNS[colour_by]].fillna("none").astype(str)
 
 
 # Most categories a legend shows before grouping the rest into "other".
@@ -165,11 +160,21 @@ def area_number(group: str) -> int:
     return int(m.group(1)) if m else 10**9
 
 
+#: The group of a location without a dense-area label: every location of an imported
+#: scenario, and of one generated before the labels were recorded.
+LOCATION_GROUP = "location"
+
+
+def group_of(location: Location) -> str:
+    """The group a location is coloured and counted by, on the map and in the legend."""
+    return location.component or LOCATION_GROUP
+
+
 def scenario_groups(scenario: Scenario) -> list[tuple[str, int]]:
     """(group, count) in display order: area1, area2, ..., other labels, outlier last."""
     counts: dict[str, int] = {}
     for loc in scenario.locations:
-        group = loc.component or "location"
+        group = group_of(loc)
         counts[group] = counts.get(group, 0) + 1
     order = sorted(counts, key=lambda g: (g == "outlier", area_number(g), g))
     return [(g, counts[g]) for g in order]
@@ -179,6 +184,8 @@ def describe_group(group: str, dense_areas: list[DenseArea]) -> str:
     """Plain-language line for a scenario group (dense area or outliers)."""
     if group == "outlier":
         return "picked at random from all residential buildings, anywhere in the area"
+    if group == LOCATION_GROUP:
+        return "no dense-area label: imported, or generated before labels were recorded"
     d = next((d for d in dense_areas if d.component == group), None)
     if d is None:
         return ""
