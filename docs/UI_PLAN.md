@@ -142,10 +142,11 @@ PR 4 is split in four (at most about 500 changed lines each):
   uvicorn's console format with the logger name, from INFO up (before, our
   warnings came out unformatted through Python's last-resort handler).
 
-### PR 5: finishing (branch `ui-finish`)
+### PR 5: finishing (branch `ui-finish`, this PR)
 
-- Playwright tests extended: switching view and colouring updates the legend
-  and the points.
+- Playwright tests extended: switching to the scenario and back keeps the
+  buildings' colouring, legend and points. Every browser test now gets the fake
+  backend and the check for page and console errors from one fixture.
 - Remove the folium maps (`scenario map`, `buildings map`, `view`), folium
   itself and `maps.py` (and the legend note for scenarios without dense-area
   labels, which current scenarios always have).

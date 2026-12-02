@@ -80,7 +80,6 @@ def get_scenario(name: str, store: Store) -> ScenarioDetail:
             for g, n in groups
         ],
         footer=legends.SCENARIO_FOOTER,
-        note=legends.MISSING_COMPONENTS_NOTE if legends.missing_components(scenario) else "",
     )
     return ScenarioDetail(
         summary=_scenario_summary(scenario.meta, len(scenario.locations), scenario.visits_per_week),

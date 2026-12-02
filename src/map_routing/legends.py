@@ -1,4 +1,4 @@
-"""Plain-language legend content for map views, shared by every renderer.
+"""Plain-language legend content for the map views.
 
 What a colouring means, one explanation per category, display order and the
 grouping of values: defined here once, without any colours. The API sends this
@@ -37,10 +37,6 @@ SCENARIO_SUBTITLE = (
     "some lie outside the circles."
 )
 SCENARIO_FOOTER = BUILDINGS_FOOTER
-MISSING_COMPONENTS_NOTE = (
-    "This scenario has no dense-area labels (generated before they were recorded); "
-    "regenerate it with `map-routing scenario generate` to colour the dense areas."
-)
 
 # Floor bands in display order; "unknown" for buildings without floors.
 FLOOR_BANDS = ["1–2 floors", "3–4 floors", "5–6 floors", "7–9 floors", "10+ floors", "unknown"]
@@ -195,11 +191,6 @@ def describe_group(group: str, dense_areas: list[DenseArea]) -> str:
 
 def dense_areas(scenario: Scenario) -> list[DenseArea]:
     return scenario.meta.synthetic.dense_areas if scenario.meta.synthetic else []
-
-
-def missing_components(scenario: Scenario) -> bool:
-    """A synthetic scenario (it has dense-area centres) whose locations lack labels."""
-    return bool(dense_areas(scenario)) and all(loc.component is None for loc in scenario.locations)
 
 
 def sample_buildings(

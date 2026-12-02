@@ -26,25 +26,19 @@ uv run map-routing buildings impute thessaloniki
 # 3. Generate a synthetic scenario (the engine's input) and validate it
 uv run map-routing scenario generate thessaloniki --size full --seed 1
 uv run map-routing scenario validate data/scenarios/thessaloniki-full-s1
-
-# 4. Check the data on a map (served from http://127.0.0.1, opens the browser)
-uv run map-routing scenario map data/scenarios/thessaloniki-full-s1
-uv run map-routing view data/scenarios/thessaloniki-full-s1/map.html
-uv run map-routing buildings map thessaloniki --colour-by floors --residential-only
 ```
 
-Building maps show a random sample of 5,000 buildings by default (`--sample N`,
-or `--all`); colour them by `residential`, `reason`, `floors-source` or `floors`.
+Check the data on a map with `make ui` (see [Web app](#web-app)).
 
 ## API
 
 `map-routing api` (or `make api`) runs a read-only API on http://127.0.0.1:8000
-for the upcoming web app: areas, imputed buildings (sampled, with legend
+for the web app: areas, imputed buildings (sampled, with legend
 categories and plain-language explanations) and scenarios, as GeoJSON. Every
 endpoint can be tried at http://127.0.0.1:8000/docs. See
 [docs/UI_PLAN.md](docs/UI_PLAN.md).
 
-## Web app (in progress)
+## Web app
 
 `make ui` builds the web app and opens it in the browser, served together with
 the API by one local server (`map-routing ui`, http://127.0.0.1:8000).

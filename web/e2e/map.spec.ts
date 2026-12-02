@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 
 import { BASEMAP_STYLE } from "../src/map/style";
 
@@ -157,11 +157,29 @@ async function fakeBackend(page: Page) {
   );
 }
 
-test("the map loads and follows the chosen area", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await fakeBackend(page);
+/**
+ * Every test runs against the fake backend and fails on any error in the page: an
+ * exception, or an error MapLibre reports on the console (e.g. an invalid layer
+ * style). The check runs after the test body, so a test only describes what the user
+ * does and sees.
+ */
+const test = base.extend<{ noErrors: void }>({
+  noErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("console", (message) => {
+        if (message.type() === "error") errors.push(message.text());
+      });
+      await fakeBackend(page);
+      await use();
+      expect(errors).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
 
+test("the map loads and follows the chosen area", async ({ page }) => {
   await page.goto("/");
   const map = page.getByTestId("map");
   // Only true once MapLibre has fully loaded (its worker included) and drawn the area.
@@ -171,14 +189,9 @@ test("the map loads and follows the chosen area", async ({ page }) => {
   await page.getByLabel("Area").selectOption("otherville");
   await expect(page.getByText("unknown (not fetched)")).toBeVisible();
   await expect(map).toHaveAttribute("data-ready", "true");
-  expect(errors).toEqual([]);
 });
 
 test("buildings are drawn, follow the colouring and show details on click", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await fakeBackend(page);
-
   await page.goto("/");
   const map = page.getByTestId("map");
   const legend = page.getByRole("region", { name: "Legend" });
@@ -192,19 +205,9 @@ test("buildings are drawn, follow the colouring and show details on click", asyn
   // The building at the area's centre is at the map's centre.
   await map.click();
   await expect(page.locator(".maplibregl-popup")).toContainText("AddressTestova 1");
-  expect(errors).toEqual([]);
 });
 
 test("the scenario view draws the locations and shows details on click", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  // MapLibre reports an invalid layer style (e.g. of the dense-area circles and pins)
-  // on the console, not as a page error.
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  await fakeBackend(page);
-
   await page.goto("/");
   const map = page.getByTestId("map");
   await expect(map).toHaveAttribute("data-buildings", "2");
@@ -218,5 +221,18 @@ test("the scenario view draws the locations and shows details on click", async (
   // The location at the area's centre is at the map's centre.
   await map.click();
   await expect(page.locator(".maplibregl-popup")).toContainText("Visits per week3");
-  expect(errors).toEqual([]);
+});
+
+test("switching to the scenario and back keeps the buildings' colouring", async ({ page }) => {
+  await page.goto("/");
+  // TODO(exercise): check that the colouring chosen for the buildings survives a trip
+  // to the scenario view:
+  //   1. colour the buildings by floors, and wait until the legend shows it;
+  //   2. switch to the scenario view, and wait until its location is drawn;
+  //   3. switch back to the buildings;
+  //   4. check that the buildings are back, still coloured by floors (the choice, the
+  //      legend and the map), and that no scenario location is left on the map.
+  // The tests above show how to find each control and what the map element reports.
+  // Done when `make validate` passes. Replace the line below with the test.
+  throw new Error("TODO(exercise): this test is not written yet");
 });
