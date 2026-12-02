@@ -18,7 +18,9 @@ HTML report that can be published as a link.
   Thessaloniki is the first example.
 - OSRM with the foot profile, running locally in a container (podman), for
   walking-time matrices.
-- Leaflet + OSM tiles in a generated, self-contained HTML report.
+- Local web app for every map view: React + TypeScript, MapLibre GL JS on
+  OpenFreeMap tiles, fed by a read-only FastAPI API; `map-routing ui` opens it.
+  Plan and status: [UI_PLAN.md](UI_PLAN.md).
 - External services behind provider interfaces (travel times, route
   geometry, geocoding, map layer), so providers such as Google can be
   added as adapters without touching the engine.
@@ -238,7 +240,8 @@ command, inputs and outputs, so each can be tested and rerun alone.
 
 - `plan` and `replan` commands; inputs as CSV, outputs as CSV/JSON.
 - Static HTML report: map with routes and a day/cleaner selector, workforce
-  tables, before/after view for reoptimization, the M8 numbers.
+  tables, before/after view for reoptimization, the M8 numbers. Built from the
+  web app (a static build with the data embedded), not a separate map.
 - Short write-up: model, assumptions, results, limits.
 
 ### M10 Optional: Google comparison

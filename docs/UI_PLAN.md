@@ -142,10 +142,11 @@ PR 4 is split in four (at most about 500 changed lines each):
   uvicorn's console format with the logger name, from INFO up (before, our
   warnings came out unformatted through Python's last-resort handler).
 
-### PR 5: finishing (branch `ui-finish`)
+### PR 5: finishing (branch `ui-finish`, this PR)
 
-- Playwright tests extended: switching view and colouring updates the legend
-  and the points.
+- Playwright tests extended: switching to the scenario and back keeps the
+  buildings' colouring, legend and points. Every browser test now gets the fake
+  backend and the check for page and console errors from one fixture.
 - Remove the folium maps (`scenario map`, `buildings map`, `view`), folium
   itself and `maps.py` (and the legend note for scenarios without dense-area
   labels, which current scenarios always have).
@@ -157,3 +158,13 @@ M3 clusters, M4 weekdays, M5 routes per cleaner and day, M6 workforce, M7
 before/after reoptimization: each adds a router module with its endpoints and a view in
 the same app.
 M9's report becomes a static build of the same frontend with embedded data.
+
+### Open point for M3: send group kinds, not names
+
+The frontend colours scenario groups by matching their names: `outlier` and
+`location` (no dense-area label) are grey, every other group gets a palette colour
+(`groupColours` in `web/src/map/scenario.ts`). The names are a hidden contract with
+the backend (`legends.py`): renaming one there would pass the backend tests and
+quietly recolour the group. Before M3 adds cluster groups, the API should say what
+kind each legend item is (e.g. `dense_area: true/false`, or a `kind` field), and the
+frontend colour by that instead of by name.

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 
 import { BASEMAP_STYLE } from "../src/map/style";
 
@@ -39,11 +39,17 @@ function mercatorMiddle(south: number, north: number) {
   return ((2 * Math.atan(Math.exp(middle)) - Math.PI / 2) * 180) / Math.PI;
 }
 
+/** The area's centre as the map shows it: the map centres on the area, so a click in
+ * the middle of the map lands here. */
+function centre(area: (typeof AREAS)[number]) {
+  const { west: w, south: s, east: e, north: n } = area.bounds;
+  return [(w + e) / 2, mercatorMiddle(s, n)];
+}
+
 /** Two buildings: one at the centre of the area, where the map centres it, and one in a
  * corner. The legend category names the colouring, so a test can see it change. */
 function buildings(area: (typeof AREAS)[number], colourBy: string) {
-  const { west: w, south: s, east: e, north: n } = area.bounds;
-  const centre = [(w + e) / 2, mercatorMiddle(s, n)];
+  const { west: w, south: s } = area.bounds;
   const feature = (osmId: string, coordinates: number[]) => ({
     type: "Feature",
     geometry: { type: "Point", coordinates },
@@ -61,7 +67,7 @@ function buildings(area: (typeof AREAS)[number], colourBy: string) {
   });
   return {
     type: "FeatureCollection",
-    features: [feature("w1", centre), feature("w2", [w + 0.001, s + 0.001])],
+    features: [feature("w1", centre(area)), feature("w2", [w + 0.001, s + 0.001])],
     colour_by: colourBy,
     total: 2,
     shown: 2,
@@ -95,7 +101,7 @@ function scenario(area: (typeof AREAS)[number]) {
   };
   const location = {
     type: "Feature",
-    geometry: { type: "Point", coordinates: [(w + e) / 2, mercatorMiddle(s, n)] },
+    geometry: { type: "Point", coordinates: centre(area) },
     properties: {
       id: "b0001",
       group: "area1",
@@ -136,14 +142,12 @@ async function fakeBackend(page: Page) {
       const colourBy = new URL(route.request().url()).searchParams.get("colour_by") ?? "";
       return route.fulfill({ json: buildings(area, colourBy) });
     });
-  }
-  for (const area of AREAS) {
-    const { summary, detail } = scenario(area);
+    const { summary, detail: scenarioDetail } = scenario(area);
     await page.route(new RegExp(`/api/scenarios\\?area=${area.slug}$`), (route) =>
       route.fulfill({ json: [summary] }),
     );
     await page.route(`**/api/scenarios/${summary.name}`, (route) =>
-      route.fulfill({ json: detail }),
+      route.fulfill({ json: scenarioDetail }),
     );
   }
   await page.route(BASEMAP_STYLE, (route) =>
@@ -157,11 +161,35 @@ async function fakeBackend(page: Page) {
   );
 }
 
-test("the map loads and follows the chosen area", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await fakeBackend(page);
+/**
+ * Two automatic fixtures, set up before every test: the fake backend, and a check that
+ * fails the test on any error in the page (an exception, or an error MapLibre reports
+ * on the console, e.g. an invalid layer style). The check runs after the test body,
+ * so a test only describes what the user does and sees.
+ */
+const test = base.extend<{ fakeApi: void; noErrors: void }>({
+  fakeApi: [
+    async ({ page }, use) => {
+      await fakeBackend(page);
+      await use();
+    },
+    { auto: true },
+  ],
+  noErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("console", (message) => {
+        if (message.type() === "error") errors.push(message.text());
+      });
+      await use();
+      expect(errors).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
 
+test("the map loads and follows the chosen area", async ({ page }) => {
   await page.goto("/");
   const map = page.getByTestId("map");
   // Only true once MapLibre has fully loaded (its worker included) and drawn the area.
@@ -171,14 +199,9 @@ test("the map loads and follows the chosen area", async ({ page }) => {
   await page.getByLabel("Area").selectOption("otherville");
   await expect(page.getByText("unknown (not fetched)")).toBeVisible();
   await expect(map).toHaveAttribute("data-ready", "true");
-  expect(errors).toEqual([]);
 });
 
 test("buildings are drawn, follow the colouring and show details on click", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await fakeBackend(page);
-
   await page.goto("/");
   const map = page.getByTestId("map");
   const legend = page.getByRole("region", { name: "Legend" });
@@ -192,19 +215,9 @@ test("buildings are drawn, follow the colouring and show details on click", asyn
   // The building at the area's centre is at the map's centre.
   await map.click();
   await expect(page.locator(".maplibregl-popup")).toContainText("AddressTestova 1");
-  expect(errors).toEqual([]);
 });
 
 test("the scenario view draws the locations and shows details on click", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  // MapLibre reports an invalid layer style (e.g. of the dense-area circles and pins)
-  // on the console, not as a page error.
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  await fakeBackend(page);
-
   await page.goto("/");
   const map = page.getByTestId("map");
   await expect(map).toHaveAttribute("data-buildings", "2");
@@ -218,5 +231,29 @@ test("the scenario view draws the locations and shows details on click", async (
   // The location at the area's centre is at the map's centre.
   await map.click();
   await expect(page.locator(".maplibregl-popup")).toContainText("Visits per week3");
-  expect(errors).toEqual([]);
+});
+
+test("switching to the scenario and back keeps the buildings' colouring", async ({ page }) => {
+  await page.goto("/");
+
+  const map = page.getByTestId("map");
+  const legend = page.getByRole("region", { name: "Legend" });
+
+  await expect(page.getByRole("radio", { name: "Buildings" })).toBeChecked();
+  // colour the buildings by floors, and wait until the legend shows it;
+  await page.getByLabel("Colour by").selectOption("floors");
+  await expect(legend).toContainText("by floors (2)");
+  await expect(map).toHaveAttribute("data-buildings", "2");
+  // switch to the scenario view, and wait until its location is drawn;
+  await page.getByRole("radio", { name: "Scenario" }).check();
+  await expect(map).toHaveAttribute("data-locations", "1");
+  await expect(map).toHaveAttribute("data-buildings", "");
+  // switch back to the buildings;
+  await page.getByRole("radio", { name: "Buildings" }).check();
+  // check that the buildings are back, still coloured by floors (the choice,
+  // the legend and the map), and that no scenario location is left on the map.
+  await expect(page.getByLabel("Colour by")).toHaveValue("floors");
+  await expect(legend).toContainText("by floors (2)");
+  await expect(map).toHaveAttribute("data-buildings", "2");
+  await expect(map).toHaveAttribute("data-locations", "");
 });
