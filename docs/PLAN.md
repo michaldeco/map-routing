@@ -170,6 +170,8 @@ command, inputs and outputs, so each can be tested and rerun alone.
 
 ### M2 Travel times
 
+Detailed implementation plan: [M2_PLAN.md](M2_PLAN.md).
+
 - Provider interfaces (ports and adapters); the engine only sees arrays:
   - `TravelTimes.matrix(points) -> durations (s), distances (m)`
   - `RouteGeometry.route(points) -> line` (for drawing routes on the map)
