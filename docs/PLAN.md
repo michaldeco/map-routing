@@ -237,6 +237,9 @@ Detailed implementation plan: [M2_PLAN.md](M2_PLAN.md).
 - Run the `full` scenario: run time per stage, total walking time, cleaners.
 - Baselines: nearest-neighbour routes without clustering; no-spacing weekday
   assignment. Show what each stage of the engine saves.
+- Grouped against full travel-time matrices (see M2_PLAN, "Matrix size and
+  cost"): the elements a paid provider would charge, and how much longer the
+  routes get when a day stays within one cluster.
 
 ### M9 Command line and report
 
