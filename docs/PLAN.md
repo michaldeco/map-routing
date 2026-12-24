@@ -12,7 +12,7 @@ HTML report that can be published as a link.
 
 ## Stack
 
-- Python 3.14, managed with uv; `src/map_routing` package; pytest, ruff.
+- Python 3.14 or newer (developed on 3.15), managed with uv; `src/map_routing` package; pytest, ruff.
 - OR-Tools: CP-SAT for weekday assignment, the routing solver for daily routes.
 - OpenStreetMap data for any area (Geofabrik extract, cut with osmium);
   Thessaloniki is the first example.
