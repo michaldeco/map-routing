@@ -9,7 +9,7 @@ Work in progress: M1 (map data and scenarios) is done. See
 
 ## Usage
 
-Requires Python 3.14 with [uv](https://docs.astral.sh/uv/) and the `osmium`
+Requires Python 3.14 or newer with [uv](https://docs.astral.sh/uv/) and the `osmium`
 command-line tool (Fedora: `dnf install osmium-tool`). The web app also needs
 Node.js 24 and [pnpm](https://pnpm.io/) (Fedora: `dnf install nodejs24 pnpm`).
 
